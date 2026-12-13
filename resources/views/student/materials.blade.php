@@ -18,7 +18,7 @@
                 <select name="schedule_id" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#14283f]">
                     <option value="">Umum</option>
                     @foreach($schedules as $s)
-                        <option value="{{ $s->id }}">{{ $s->title }}</option>
+                        <option value="{{ $s->id }}">{{ $s->title }} ({{ $s->date->format('d M Y') }})</option>
                     @endforeach
                 </select>
             </div>
@@ -53,16 +53,44 @@
             <div class="space-y-3">
                 <h2 class="text-base font-bold text-[#14283f]">Kiriman Saya</h2>
                 @foreach($myMaterials as $m)
-                    <div class="bg-white p-4 rounded-xl border border-[#e6e1d6] flex justify-between items-start gap-4">
-                        <div>
-                            <h3 class="font-semibold text-[#14283f] text-sm">{{ $m->title }}</h3>
-                            @if($m->description)
-                                <p class="text-xs text-slate-600 mt-1">{{ $m->description }}</p>
-                            @endif
+                    <div class="bg-white p-4 rounded-xl border border-[#e6e1d6]">
+                        <div class="flex justify-between items-start gap-4">
+                            <div>
+                                <h3 class="font-semibold text-[#14283f] text-sm">{{ $m->title }}</h3>
+                                @if($m->description)
+                                    <p class="text-xs text-slate-600 mt-1 whitespace-pre-line">{{ $m->description }}</p>
+                                @endif
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold shrink-0 {{ $m->status === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}">
+                                {{ $m->status === 'approved' ? 'Disetujui' : 'Menunggu Review Pembina' }}
+                            </span>
                         </div>
-                        <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold shrink-0 {{ $m->status === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}">
-                            {{ $m->status === 'approved' ? 'Disetujui' : 'Menunggu Review Pembina' }}
-                        </span>
+                        @if($m->url || $m->file_path)
+                            <div class="flex flex-wrap items-center gap-2.5 mt-3">
+                                @if($m->url)
+                                    <a href="{{ $m->url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d8d1c3] bg-[#faf8f4] text-xs font-semibold text-[#14283f] hover:bg-[#efeae0] transition">
+                                        <span>Buka Tautan →</span>
+                                    </a>
+                                @endif
+                                @if($m->file_path)
+                                    <button type="button"
+                                            data-material-preview
+                                            data-preview-url="{{ route('materials.view', $m) }}"
+                                            data-download-url="{{ route('materials.download', $m) }}"
+                                            data-title="{{ $m->title }}"
+                                            data-ext="{{ strtolower(pathinfo($m->file_path, PATHINFO_EXTENSION)) }}"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14283f] text-white text-xs font-semibold hover:bg-[#1e3a59] transition">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        <span>Lihat Materi</span>
+                                    </button>
+                                    <a href="{{ route('materials.download', $m) }}"
+                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d8d1c3] bg-[#faf8f4] text-xs font-semibold text-[#14283f] hover:bg-[#efeae0] transition">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                                        <span>Unduh File</span>
+                                    </a>
+                                @endif
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             </div>
@@ -77,14 +105,32 @@
                     @if($m->description)
                         <p class="text-sm text-slate-600 mt-2 whitespace-pre-line">{{ $m->description }}</p>
                     @endif
-                    <div class="flex flex-wrap gap-4 mt-2">
-                        @if($m->url)
-                            <a href="{{ $m->url }}" target="_blank" class="text-xs font-semibold text-[#14283f] hover:underline">Buka Tautan →</a>
-                        @endif
-                        @if($m->file_path)
-                            <a href="{{ asset('storage/' . $m->file_path) }}" target="_blank" class="text-xs font-semibold text-[#14283f] hover:underline">Unduh File →</a>
-                        @endif
-                    </div>
+                    @if($m->url || $m->file_path)
+                        <div class="flex flex-wrap items-center gap-2.5 mt-3">
+                            @if($m->url)
+                                <a href="{{ $m->url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d8d1c3] bg-[#faf8f4] text-xs font-semibold text-[#14283f] hover:bg-[#efeae0] transition">
+                                    <span>Buka Tautan →</span>
+                                </a>
+                            @endif
+                            @if($m->file_path)
+                                <button type="button"
+                                        data-material-preview
+                                        data-preview-url="{{ route('materials.view', $m) }}"
+                                        data-download-url="{{ route('materials.download', $m) }}"
+                                        data-title="{{ $m->title }}"
+                                        data-ext="{{ strtolower(pathinfo($m->file_path, PATHINFO_EXTENSION)) }}"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14283f] text-white text-xs font-semibold hover:bg-[#1e3a59] transition">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <span>Lihat Materi</span>
+                                </button>
+                                <a href="{{ route('materials.download', $m) }}"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d8d1c3] bg-[#faf8f4] text-xs font-semibold text-[#14283f] hover:bg-[#efeae0] transition">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                                    <span>Unduh File</span>
+                                </a>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             @empty
                 <div class="bg-white p-6 rounded-xl border border-[#e6e1d6] text-sm text-slate-500">
@@ -94,6 +140,8 @@
         </div>
     </div>
 </div>
+
+@include('partials.material-preview-modal')
 
 <script>
     (function () {

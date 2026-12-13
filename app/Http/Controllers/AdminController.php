@@ -6,12 +6,16 @@ use App\Models\Announcement;
 use App\Models\Assignment;
 use App\Models\Attendance;
 use App\Models\Material;
+use App\Models\Quiz;
+use App\Models\QuizQuestion;
 use App\Models\Schedule;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Yajra\DataTables\Facades\DataTables;
 
 class AdminController extends Controller
 {
@@ -32,25 +36,39 @@ class AdminController extends Controller
         ));
     }
 
-    public function students()
+    public function students(Request $request)
     {
-        $students = User::where('role', 'student')->orderByDesc('points')->get();
+        if ($request->ajax()) {
+            $query = User::where('role', 'student')
+                ->select(['id', 'name', 'class_name', 'email', 'points', 'status']);
 
-        $classStats = User::select(
-            'class_name',
-            DB::raw('COUNT(id) as total_students'),
-            DB::raw('SUM(points) as total_points'),
-            DB::raw('AVG(points) as avg_points')
-        )
-            ->where('role', 'student')
-            ->where('status', 'active')
-            ->whereNotNull('class_name')
-            ->groupBy('class_name')
-            ->havingRaw('COUNT(id) >= ?', [1])
-            ->orderByDesc('total_points')
-            ->get();
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->editColumn('points', fn (User $student) => $student->points . ' pts')
+                ->editColumn('status', function (User $student) {
+                    $isActive = $student->status === 'active';
+                    $badgeClass = $isActive
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-600';
+                    $label = $isActive ? 'Aktif' : 'Nonaktif';
 
-        return view('admin.students', compact('students', 'classStats'));
+                    return '<span class="px-2 py-0.5 rounded-md text-xs font-medium ' . $badgeClass . '">' . $label . '</span>';
+                })
+                ->addColumn('action', function (User $student) {
+                    $deleteUrl = e(route('admin.students.delete', $student));
+                    $confirmText = e('Hapus akun siswa ' . $student->name . '?');
+
+                    return '<form method="POST" action="' . $deleteUrl . '" data-confirm="' . $confirmText . '" onsubmit="return confirm(this.dataset.confirm)" class="inline">'
+                        . csrf_field()
+                        . method_field('DELETE')
+                        . '<button type="submit" class="text-xs font-medium px-2.5 py-1 rounded-md text-rose-600 hover:bg-rose-50 transition">Hapus</button>'
+                        . '</form>';
+                })
+                ->rawColumns(['status', 'action'])
+                ->make(true);
+        }
+
+        return view('admin.students');
     }
 
     public function deleteStudent(User $user)
@@ -59,7 +77,6 @@ class AdminController extends Controller
             abort(403);
         }
 
-        DB::table('sessions')->where('user_id', $user->id)->delete();
         $name = $user->name;
         $user->delete();
 
@@ -68,13 +85,53 @@ class AdminController extends Controller
 
     public function schedules()
     {
-        $schedules = Schedule::orderByDesc('date')->get();
+        $schedules = Schedule::orderByDesc('date')->orderByDesc('start_time')->orderByDesc('id')->paginate(5);
 
         return view('admin.schedules', compact('schedules'));
     }
 
     public function storeSchedule(Request $request)
     {
+        if ($request->has('schedules')) {
+            $validated = $request->validate([
+                'schedules' => ['required', 'array', 'min:1'],
+                'schedules.*.title' => ['required', 'string', 'max:255'],
+                'schedules.*.topic' => ['required', 'string', 'max:255'],
+                'schedules.*.date' => ['required', 'date'],
+                'schedules.*.start_time' => ['required'],
+                'schedules.*.end_time' => ['required', 'after:schedules.*.start_time'],
+                'schedules.*.location' => ['required', 'string', 'max:255'],
+                'schedules.*.description' => ['nullable', 'string'],
+            ], [
+                'schedules.*.end_time.after' => 'Jam selesai harus lebih besar dari jam mulai pada setiap baris pertemuan.',
+            ]);
+
+            $items = array_values($validated['schedules']);
+            $creatorId = Auth::user()->id;
+
+            DB::transaction(function () use ($items, $creatorId) {
+                foreach ($items as $item) {
+                    Schedule::create([
+                        'title' => $item['title'],
+                        'topic' => $item['topic'],
+                        'date' => $item['date'],
+                        'start_time' => $item['start_time'],
+                        'end_time' => $item['end_time'],
+                        'location' => $item['location'],
+                        'description' => $item['description'] ?? null,
+                        'created_by' => $creatorId,
+                    ]);
+                }
+            });
+
+            $count = count($items);
+            $message = $count > 1
+                ? "{$count} jadwal pertemuan berhasil ditambahkan sekaligus."
+                : 'Jadwal pertemuan berhasil ditambahkan.';
+
+            return back()->with('success', $message);
+        }
+
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'topic' => ['required', 'string', 'max:255'],
@@ -85,10 +142,29 @@ class AdminController extends Controller
             'description' => ['nullable', 'string'],
         ]);
 
-        $data['created_by'] = $request->user()->id;
+        $data['created_by'] = Auth::user()->id;
         Schedule::create($data);
 
         return back()->with('success', 'Jadwal pertemuan berhasil ditambahkan.');
+    }
+
+    public function updateSchedule(Request $request, Schedule $schedule)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'topic' => ['required', 'string', 'max:255'],
+            'date' => ['required', 'date'],
+            'start_time' => ['required'],
+            'end_time' => ['required', 'after:start_time'],
+            'location' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+        ], [
+            'end_time.after' => 'Jam selesai harus lebih besar dari jam mulai.',
+        ]);
+
+        $schedule->update($data);
+
+        return back()->with('success', 'Jadwal pertemuan berhasil diperbarui.');
     }
 
     public function deleteSchedule(Schedule $schedule)
@@ -124,7 +200,7 @@ class AdminController extends Controller
 
         Material::create([
             'schedule_id' => $data['schedule_id'] ?? null,
-            'user_id' => $request->user()->id,
+            'user_id' => Auth::user()->id,
             'title' => $data['title'],
             'type' => $data['type'],
             'url' => $data['url'] ?? null,
@@ -142,19 +218,20 @@ class AdminController extends Controller
             return back()->with('success', 'Materi sudah disetujui sebelumnya.');
         }
 
-        DB::transaction(function () use ($material) {
-            $material->update(['status' => 'approved']);
-            if ($material->author && $material->author->isStudent()) {
-                $material->author->increment('points', 15);
-            }
-        });
+        $material->update(['status' => 'approved']);
+
+        if ($material->author && $material->author->isStudent()) {
+            $material->author->update([
+                'points' => $material->author->points + 15,
+            ]);
+        }
 
         return back()->with('success', 'Materi siswa disetujui & siswa mendapat +15 Joyful Points!');
     }
 
     public function deleteMaterial(Material $material)
     {
-        if ($material->file_path) {
+        if ($material->file_path && Storage::disk('public')->exists($material->file_path)) {
             Storage::disk('public')->delete($material->file_path);
         }
 
@@ -181,18 +258,27 @@ class AdminController extends Controller
         $statuses = $data['statuses'] ?? [];
 
         foreach ($statuses as $userId => $status) {
-            $wasPresent = Attendance::where('schedule_id', $schedule->id)
+            $attendance = Attendance::where('schedule_id', $schedule->id)
                 ->where('user_id', $userId)
-                ->where('status', 'present')
-                ->exists();
+                ->first();
 
-            Attendance::updateOrCreate(
-                ['schedule_id' => $schedule->id, 'user_id' => $userId],
-                ['status' => $status]
-            );
+            $wasPresent = $attendance && $attendance->status === 'present';
+
+            if ($attendance) {
+                $attendance->update(['status' => $status]);
+            } else {
+                Attendance::create([
+                    'schedule_id' => $schedule->id,
+                    'user_id' => $userId,
+                    'status' => $status,
+                ]);
+            }
 
             if ($status === 'present' && ! $wasPresent) {
-                User::where('id', $userId)->increment('points', 10);
+                $student = User::find($userId);
+                if ($student) {
+                    $student->update(['points' => $student->points + 10]);
+                }
             }
         }
 
@@ -229,14 +315,14 @@ class AdminController extends Controller
             'feedback' => ['nullable', 'string'],
         ]);
 
-        DB::transaction(function () use ($submission, $data) {
-            $wasUngraded = is_null($submission->score);
-            $submission->update($data);
+        $wasUngraded = is_null($submission->score);
+        $submission->update($data);
 
-            if ($wasUngraded) {
-                $submission->student->increment('points', 20);
-            }
-        });
+        if ($wasUngraded && $submission->student) {
+            $submission->student->update([
+                'points' => $submission->student->points + 20,
+            ]);
+        }
 
         return back()->with('success', 'Nilai & feedback berhasil disimpan.');
     }
@@ -255,7 +341,7 @@ class AdminController extends Controller
             'body' => ['required', 'string'],
         ]);
 
-        $data['user_id'] = $request->user()->id;
+        $data['user_id'] = Auth::user()->id;
         Announcement::create($data);
 
         return back()->with('success', 'Pengumuman berhasil dipublikasikan.');
@@ -270,33 +356,117 @@ class AdminController extends Controller
 
     public function games()
     {
-        $questions = \App\Models\QuizQuestion::latest()->get();
+        $quizzes = Quiz::with(['schedule', 'questions'])
+            ->withCount(['questions', 'attempts'])
+            ->latest()
+            ->get();
+        $schedules = Schedule::orderByDesc('date')->get();
 
-        return view('admin.games', compact('questions'));
+        return view('admin.games', compact('quizzes', 'schedules'));
     }
 
-    public function storeGameQuestion(Request $request)
+    public function storeQuiz(Request $request)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'schedule_id' => ['nullable', 'exists:schedules,id'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'questions' => ['required', 'array', 'min:1'],
+            'questions.*.question' => ['required', 'string', 'max:500'],
+            'questions.*.points' => ['required', 'integer', 'min:5', 'max:100'],
+            'questions.*.options' => ['required', 'array', 'min:2', 'max:10'],
+            'questions.*.options.*' => ['required', 'string', 'max:255'],
+            'questions.*.correct_index' => ['required'],
+        ], [
+            'questions.required' => 'Minimal harus ada 1 soal di dalam kuis.',
+            'questions.*.options.min' => 'Setiap soal minimal harus memiliki 2 opsi pilihan ganda.',
+            'questions.*.options.max' => 'Setiap soal maksimal memiliki 10 opsi pilihan ganda.',
+            'questions.*.options.*.required' => 'Semua kolom opsi pilihan ganda harus diisi.',
+        ]);
+
+        $creatorId = Auth::user()->id;
+
+        DB::transaction(function () use ($data, $creatorId) {
+            $quiz = Quiz::create([
+                'title' => $data['title'],
+                'schedule_id' => $data['schedule_id'] ?? null,
+                'description' => $data['description'] ?? null,
+                'created_by' => $creatorId,
+            ]);
+
+            foreach ($data['questions'] as $item) {
+                QuizQuestion::create($this->buildQuestionPayload($item, $quiz->id, $creatorId));
+            }
+        });
+
+        $questionCount = count($data['questions']);
+
+        return back()->with('success', "Paket kuis \"{$data['title']}\" dengan {$questionCount} soal berhasil dibuat.");
+    }
+
+    public function storeQuizQuestion(Request $request, Quiz $quiz)
     {
         $data = $request->validate([
             'question' => ['required', 'string', 'max:500'],
-            'option_a' => ['required', 'string', 'max:255'],
-            'option_b' => ['required', 'string', 'max:255'],
-            'option_c' => ['required', 'string', 'max:255'],
-            'option_d' => ['required', 'string', 'max:255'],
-            'correct_option' => ['required', 'in:a,b,c,d'],
             'points' => ['required', 'integer', 'min:5', 'max:100'],
+            'options' => ['required', 'array', 'min:2', 'max:10'],
+            'options.*' => ['required', 'string', 'max:255'],
+            'correct_index' => ['required'],
+        ], [
+            'options.min' => 'Minimal harus ada 2 opsi pilihan ganda.',
+            'options.max' => 'Maksimal 10 opsi pilihan ganda.',
+            'options.*.required' => 'Semua kolom opsi pilihan ganda harus diisi.',
         ]);
 
-        $data['created_by'] = $request->user()->id;
-        \App\Models\QuizQuestion::create($data);
+        QuizQuestion::create($this->buildQuestionPayload($data, $quiz->id, Auth::user()->id));
 
-        return back()->with('success', 'Soal latihan game berhasil ditambahkan.');
+        return back()->with('success', "Soal baru berhasil ditambahkan ke kuis \"{$quiz->title}\".");
     }
 
-    public function deleteGameQuestion(\App\Models\QuizQuestion $question)
+    public function deleteQuiz(Quiz $quiz)
+    {
+        $title = $quiz->title;
+        $quiz->delete();
+
+        return back()->with('success', "Paket kuis \"{$title}\" berhasil dihapus.");
+    }
+
+    public function deleteGameQuestion(QuizQuestion $question)
     {
         $question->delete();
 
         return back()->with('success', 'Soal berhasil dihapus.');
+    }
+
+    private function buildQuestionPayload(array $item, int $quizId, int $creatorId): array
+    {
+        $letters = range('a', 'z');
+        $mappedOptions = [];
+        $correctLetter = 'a';
+        $i = 0;
+
+        foreach ($item['options'] as $origKey => $optText) {
+            $letter = $letters[$i];
+            $mappedOptions[$letter] = trim((string) $optText);
+
+            if ((string) $origKey === (string) $item['correct_index']) {
+                $correctLetter = $letter;
+            }
+
+            $i++;
+        }
+
+        return [
+            'quiz_id' => $quizId,
+            'question' => $item['question'],
+            'options' => $mappedOptions,
+            'option_a' => $mappedOptions['a'] ?? null,
+            'option_b' => $mappedOptions['b'] ?? null,
+            'option_c' => $mappedOptions['c'] ?? null,
+            'option_d' => $mappedOptions['d'] ?? null,
+            'correct_option' => $correctLetter,
+            'points' => (int) $item['points'],
+            'created_by' => $creatorId,
+        ];
     }
 }

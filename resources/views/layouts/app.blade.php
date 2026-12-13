@@ -28,12 +28,13 @@
             max-width: 180px;
         }
     </style>
+    @stack('styles')
 </head>
 <body class="bg-[#f8f6f1] text-[#1e293b] min-h-screen antialiased">
 @auth
     @php
-        $homeRoute = auth()->user()->isAdmin() ? route('admin.dashboard') : route('student.dashboard');
-        $navItems = auth()->user()->isAdmin()
+        $homeRoute = Auth::user()->isAdmin() ? route('admin.dashboard') : route('student.dashboard');
+        $navItems = Auth::user()->isAdmin()
             ? [
                 ['label' => 'Dashboard', 'href' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard'), 'icon' => 'dashboard'],
                 ['label' => 'Siswa', 'href' => route('admin.students'), 'active' => request()->routeIs('admin.students'), 'icon' => 'users'],
@@ -75,29 +76,21 @@
                            title="{{ $item['label'] }}"
                            class="group/link flex items-center gap-3 px-2.5 py-2.5 rounded-xl transition {{ $item['active'] ? 'bg-[#14283f] text-white font-semibold shadow-sm' : 'text-[#334155] hover:bg-white/70 hover:text-[#14283f]' }}">
                             <span class="shrink-0 flex items-center justify-center w-6 h-6">
-                                @switch($item['icon'])
-                                    @case('dashboard')
-                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                                        @break
-                                    @case('users')
-                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                        @break
-                                    @case('calendar')
-                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
-                                        @break
-                                    @case('book')
-                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                                        @break
-                                    @case('clipboard')
-                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
-                                        @break
-                                    @case('megaphone')
-                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-                                        @break
-                                    @case('puzzle')
-                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
-                                        @break
-                                @endswitch
+                                @if($item['icon'] === 'dashboard')
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                                @elseif($item['icon'] === 'users')
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                @elseif($item['icon'] === 'calendar')
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+                                @elseif($item['icon'] === 'book')
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                                @elseif($item['icon'] === 'clipboard')
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
+                                @elseif($item['icon'] === 'megaphone')
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                                @elseif($item['icon'] === 'puzzle')
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
+                                @endif
                             </span>
                             <span class="sidebar-label text-sm group-hover/link:translate-x-1">{{ $item['label'] }}</span>
                         </a>
@@ -108,12 +101,12 @@
             <div class="pt-4 border-t border-[#dfd9cc] space-y-2">
                 <div class="flex items-center gap-3 px-2 py-1.5">
                     <span class="w-8 h-8 rounded-full bg-[#14283f] text-[#f4d28a] text-xs font-bold flex items-center justify-center shrink-0">
-                        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
                     </span>
                     <div class="sidebar-label leading-tight">
-                        <p class="text-xs font-semibold text-[#14283f] truncate">{{ auth()->user()->name }}</p>
+                        <p class="text-xs font-semibold text-[#14283f] truncate">{{ Auth::user()->name }}</p>
                         <p class="text-[11px] text-slate-500 truncate">
-                            {{ auth()->user()->isAdmin() ? 'Pembina' : auth()->user()->class_name . ' · ' . auth()->user()->points . ' pts' }}
+                            {{ Auth::user()->isAdmin() ? 'Pembina' : Auth::user()->class_name . ' · ' . Auth::user()->points . ' pts' }}
                         </p>
                     </div>
                 </div>
@@ -183,12 +176,12 @@
             <div class="pt-4 border-t border-[#e6e1d6] space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="w-9 h-9 rounded-full bg-[#14283f] text-[#f4d28a] text-xs font-bold flex items-center justify-center">
-                        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
                     </span>
                     <div class="leading-tight">
-                        <p class="text-sm font-semibold text-[#14283f]">{{ auth()->user()->name }}</p>
+                        <p class="text-sm font-semibold text-[#14283f]">{{ Auth::user()->name }}</p>
                         <p class="text-xs text-slate-500">
-                            {{ auth()->user()->isAdmin() ? 'Pembina' : auth()->user()->class_name . ' · ' . auth()->user()->points . ' pts' }}
+                            {{ Auth::user()->isAdmin() ? 'Pembina' : Auth::user()->class_name . ' · ' . Auth::user()->points . ' pts' }}
                         </p>
                     </div>
                 </div>
@@ -295,5 +288,6 @@
         </footer>
     </div>
 @endauth
+@stack('scripts')
 </body>
 </html>

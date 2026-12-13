@@ -17,7 +17,7 @@
                 <select name="schedule_id" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#14283f]">
                     <option value="">Umum</option>
                     @foreach($schedules as $s)
-                        <option value="{{ $s->id }}">{{ $s->title }}</option>
+                        <option value="{{ $s->id }}">{{ $s->title }} ({{ $s->date->format('d M Y') }})</option>
                     @endforeach
                 </select>
             </div>

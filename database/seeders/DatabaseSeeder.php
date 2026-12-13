@@ -10,16 +10,18 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(
-            ['email' => 'admin@vibeenglish.test'],
-            [
+        $admin = User::where('email', 'admin@vibeenglish.test')->first();
+
+        if (! $admin) {
+            User::create([
                 'name' => 'Admin VibeEnglish',
+                'email' => 'admin@vibeenglish.test',
                 'password' => Hash::make('password'),
                 'role' => 'admin',
                 'class_name' => 'Admin',
                 'points' => 0,
                 'status' => 'active',
-            ]
-        );
+            ]);
+        }
     }
 }

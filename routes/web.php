@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MaterialFileController;
 use App\Http\Controllers\StudentController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,11 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
+Route::middleware('auth')->group(function () {
+    Route::get('/materials/{material}/view', [MaterialFileController::class, 'view'])->name('materials.view');
+    Route::get('/materials/{material}/download', [MaterialFileController::class, 'download'])->name('materials.download');
+});
+
 // Admin (Pembina) routes
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
@@ -26,6 +32,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
 
     Route::get('/schedules', [AdminController::class, 'schedules'])->name('schedules');
     Route::post('/schedules', [AdminController::class, 'storeSchedule'])->name('schedules.store');
+    Route::put('/schedules/{schedule}', [AdminController::class, 'updateSchedule'])->name('schedules.update');
     Route::delete('/schedules/{schedule}', [AdminController::class, 'deleteSchedule'])->name('schedules.delete');
 
     Route::get('/schedules/{schedule}/attendance', [AdminController::class, 'attendance'])->name('attendance');
@@ -45,7 +52,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
     Route::delete('/announcements/{announcement}', [AdminController::class, 'deleteAnnouncement'])->name('announcements.delete');
 
     Route::get('/games', [AdminController::class, 'games'])->name('games');
-    Route::post('/games', [AdminController::class, 'storeGameQuestion'])->name('games.store');
+    Route::post('/games', [AdminController::class, 'storeQuiz'])->name('games.store');
+    Route::delete('/games/quizzes/{quiz}', [AdminController::class, 'deleteQuiz'])->name('games.quizzes.delete');
+    Route::post('/games/quizzes/{quiz}/questions', [AdminController::class, 'storeQuizQuestion'])->name('games.questions.store');
     Route::delete('/games/{question}', [AdminController::class, 'deleteGameQuestion'])->name('games.delete');
 });
 
@@ -58,5 +67,6 @@ Route::prefix('student')->name('student.')->middleware(['auth', 'role:student'])
     Route::get('/assignments', [StudentController::class, 'assignments'])->name('assignments');
     Route::post('/assignments/{assignment}/submit', [StudentController::class, 'submitAssignment'])->name('assignments.submit');
     Route::get('/games', [StudentController::class, 'games'])->name('games');
-    Route::post('/games', [StudentController::class, 'submitGame'])->name('games.submit');
+    Route::get('/games/{quiz}', [StudentController::class, 'showQuiz'])->name('games.show');
+    Route::post('/games/{quiz}/submit', [StudentController::class, 'submitQuiz'])->name('games.submit');
 });

@@ -37,18 +37,14 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (Auth::attempt($credentials)) {
             if (Auth::user()->status !== 'active') {
                 Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
 
                 return back()->withErrors([
                     'email' => 'Akun Anda sedang tidak aktif.',
                 ])->onlyInput('email');
             }
-
-            $request->session()->regenerate();
 
             if (Auth::user()->role === 'admin') {
                 return redirect()->route('admin.dashboard');
@@ -82,7 +78,7 @@ class AuthController extends Controller
             'class_name' => $data['class_name'],
             'password' => Hash::make($data['password']),
             'role' => 'student',
-            'points' => 10, // Welcome bonus
+            'points' => 10,
             'status' => 'active',
         ]);
 
@@ -91,11 +87,9 @@ class AuthController extends Controller
         return redirect()->route('student.dashboard')->with('success', 'Selamat bergabung di VibeEnglish! Kamu mendapat +10 Joyful Points.');
     }
 
-    public function logout(Request $request)
+    public function logout()
     {
         Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
 
         return redirect()->route('landing');
     }
